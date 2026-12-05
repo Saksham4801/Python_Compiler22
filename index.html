@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Python</title>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <!-- CodeMirror 5 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+
+    <!-- Pyodide WebAssembly Python Runtime -->
+    <script src="https://cdn.jsdelivr.net/pyodide/v0.25.1/full/pyodide.js"></script>
+
+    <style>
+        :root {
+            --bg-app: #F5F5F7;
+            --bg-surface: #FFFFFF;
+            --bg-subtle: #EFEFF2;
+            --border-color: rgba(0, 0, 0, 0.08);
+            --text-primary: #111113;
+            --text-secondary: #6E6E73;
+            --text-muted: #98989D;
+
+            --accent-bg: #111113;
+            --accent-fg: #FFFFFF;
+
+            --pill-track: #E5E5EA;
+            --pill-thumb: #FFFFFF;
+            --pill-thumb-border: rgba(0, 0, 0, 0.06);
+            --pill-active-text: #111113;
+            --pill-inactive-text: #7C7C80;
+
+            --syntax-keyword: #1D4ED8;
+            --syntax-def: #6D28D9;
+            --syntax-string: #047857;
+            --syntax-number: #B45309;
+            --syntax-comment: #8E8E93;
+            --syntax-builtin: #0369A1;
+            --syntax-operator: #52525B;
+            --gutter-border: rgba(0, 0, 0, 0.05);
+            --selection-bg: rgba(0, 102, 255, 0.14);
+        }
+
+        [data-theme="dark"] {
+            --bg-app: #0A0A0B;
+            --bg-surface: #141416;
+            --bg-subtle: #1C1C1F;
+            --border-color: rgba(255, 255, 255, 0.08);
+            --text-primary: #F2F2F7;
+            --text-secondary: #8E8E93;
+            --text-muted: #58585E;
+
+            --accent-bg: #F2F2F7;
+            --accent-fg: #0A0A0B;
+
+            --pill-track: #161618;
+            --pill-thumb: #38383C;
+            --pill-thumb-border: rgba(255, 255, 255, 0.09);
+            --pill-active-text: #F2F2F7;
+            --pill-inactive-text: #8E8E93;
+
+            --syntax-keyword: #7AA2F7;
+            --syntax-def: #BB9AF7;
+            --syntax-string: #9ECE6A;
+            --syntax-number: #E0AF68;
+            --syntax-comment: #565F89;
+            --syntax-builtin: #7DCFFF;
+            --syntax-operator: #89DDFF;
+            --gutter-border: rgba(255, 255, 255, 0.05);
+            --selection-bg: rgba(255, 255, 255, 0.12);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            height: 100%;
+            width: 100%;
+            background-color: var(--bg-app);
+            color: var(--text-primary);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            transition: background-color 0.2s ease, color 0.2s ease;
+            overflow: hidden;
+        }
+
+        .app-shell {
+            height: 100dvh;
+            width: 100%;
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 16px 16px 22px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        @media (min-width: 640px) {
+            .app-shell {
+                padding: 24px 28px 28px 28px;
+                gap: 16px;
+            }
+        }
+
+        /* Minimalist Top Action Bar directly above the workspace box */
+        .top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            min-height: 36px;
+            padding: 0 2px;
+        }
+
+        .meta-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .file-label {
+            font-size: 14px;
+            font-weight: 500;
+            letter-spacing: -0.01em;
+            color: var(--text-primary);
+        }
+
+        .status-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background-color: var(--text-muted);
+            flex-shrink: 0;
+            transition: background-color 0.25s ease;
+        }
+
+        .status-dot.ready {
+            background-color: #30D158;
+        }
+
+        .status-dot.busy {
+            background-color: #FF9F0A;
+        }
+
+        .status-dot.error {
+            background-color: #FF453A;
+        }
+
+        .actions-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .icon-btn {
+            height: 34px;
+            padding: 0 11px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-surface);
+            color: var(--text-secondary);
+            font-size: 12px;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .icon-btn:hover {
+            color: var(--text-primary);
+            background-color: var(--bg-subtle);
+        }
+
+        .icon-btn:active {
+            transform: scale(0.98);
+        }
+
+        .run-btn {
+            height: 34px;
+            padding: 0 16px;
+            border-radius: 10px;
+            border: none;
+            background-color: var(--accent-bg);
+            color: var(--accent-fg);
+            font-size: 13px;
+            font-weight: 500;
+            letter-spacing: -0.01em;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: opacity 0.15s ease, transform 0.12s ease;
+        }
+
+        .run-btn:hover:not(:disabled) {
+            opacity: 0.88;
+        }
+
+        .run-btn:active:not(:disabled) {
+            transform: scale(0.97);
+        }
+
+        .run-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        /* Main Rounded Square/Rectangular Workspace Box */
+        .workspace-box {
+            flex: 1;
+            width: 100%;
+            min-height: 0;
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 22px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+
+        .pane {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.18s ease;
+        }
+
+        .pane.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* CodeMirror Editor Overrides */
+        .CodeMirror {
+            height: 100% !important;
+            width: 100% !important;
+            background: transparent !important;
+            font-family: 'JetBrains Mono', monospace !important;
+            font-size: 13.5px;
+            line-height: 1.65;
+            color: var(--text-primary);
+            padding: 12px 0;
+        }
+
+        .CodeMirror-gutters {
+            background: transparent !important;
+            border-right: 1px solid var(--gutter-border) !important;
+            padding-right: 6px;
+        }
+
+        .CodeMirror-linenumber {
+            color: var(--text-muted) !important;
+            font-size: 12px;
+            padding-left: 12px;
+        }
+
+        .CodeMirror-cursor {
+            border-left: 1.5px solid var(--text-primary) !important;
+        }
+
+        .CodeMirror-selected {
+            background: var(--selection-bg) !important;
+        }
+
+        .cm-s-default .cm-keyword { color: var(--syntax-keyword); font-weight: 500; }
+        .cm-s-default .cm-def { color: var(--syntax-def); font-weight: 500; }
+        .cm-s-default .cm-variable { color: var(--text-primary); }
+        .cm-s-default .cm-variable-2 { color: var(--syntax-builtin); }
+        .cm-s-default .cm-string,
+        .cm-s-default .cm-string-2 { color: var(--syntax-string); }
+        .cm-s-default .cm-number { color: var(--syntax-number); }
+        .cm-s-default .cm-comment { color: var(--syntax-comment); }
+        .cm-s-default .cm-builtin { color: var(--syntax-builtin); }
+        .cm-s-default .cm-operator { color: var(--syntax-operator); }
+
+        /* Preview Console Area */
+        .preview-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 11px 18px;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .preview-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .text-action {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            padding: 2px 4px;
+            transition: color 0.15s ease;
+        }
+
+        .text-action:hover {
+            color: var(--text-primary);
+        }
+
+        .console-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 18px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13.5px;
+            line-height: 1.65;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .out-line {
+            white-space: pre-wrap;
+            word-break: break-word;
+            color: var(--text-primary);
+        }
+
+        .out-err {
+            white-space: pre-wrap;
+            word-break: break-word;
+            color: #FF453A;
+            background: rgba(255, 69, 58, 0.08);
+            border: 1px solid rgba(255, 69, 58, 0.18);
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin-top: 4px;
+        }
+
+        .out-muted {
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        .out-input-echo {
+            color: var(--text-secondary);
+        }
+
+        .plot-figure {
+            max-width: 100%;
+            height: auto;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            margin-top: 6px;
+            background: #FFFFFF;
+        }
+
+        /* Inline Stdin Input Bar */
+        .stdin-bar {
+            display: none;
+            padding: 10px 14px;
+            border-top: 1px solid var(--border-color);
+            background-color: var(--bg-subtle);
+        }
+
+        .stdin-bar.visible {
+            display: block;
+        }
+
+        .stdin-form {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .stdin-prompt-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        .stdin-input {
+            flex: 1;
+            height: 34px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-surface);
+            color: var(--text-primary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            padding: 0 10px;
+            outline: none;
+        }
+
+        .stdin-input:focus {
+            border-color: var(--text-secondary);
+        }
+
+        .stdin-submit {
+            height: 34px;
+            padding: 0 12px;
+            border-radius: 8px;
+            border: none;
+            background-color: var(--accent-bg);
+            color: var(--accent-fg);
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        /* Bottom Segmented Pill Toggle (Matching Reference Image) */
+        .bottom-dock {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding-top: 2px;
+        }
+
+        .segmented-pill {
+            position: relative;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            align-items: center;
+            width: 236px;
+            height: 46px;
+            padding: 4px;
+            border-radius: 9999px;
+            background-color: var(--pill-track);
+            border: 1px solid var(--border-color);
+            user-select: none;
+            transition: background-color 0.2s ease, border-color 0.2s ease;
+        }
+
+        .pill-thumb {
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            width: calc(50% - 4px);
+            height: calc(100% - 8px);
+            border-radius: 9999px;
+            background-color: var(--pill-thumb);
+            border: 1px solid var(--pill-thumb-border);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+            transition: transform 0.24s cubic-bezier(0.25, 1, 0.5, 1), background-color 0.2s ease;
+            pointer-events: none;
+        }
+
+        .segmented-pill[data-active="preview"] .pill-thumb {
+            transform: translateX(100%);
+        }
+
+        .pill-tab {
+            position: relative;
+            z-index: 1;
+            height: 100%;
+            border: none;
+            background: transparent;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-size: 14.5px;
+            font-weight: 500;
+            letter-spacing: -0.01em;
+            color: var(--pill-inactive-text);
+            cursor: pointer;
+            transition: color 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .segmented-pill[data-active="code"] .pill-tab[data-tab="code"],
+        .segmented-pill[data-active="preview"] .pill-tab[data-tab="preview"] {
+            color: var(--pill-active-text);
+        }
+
+        /* Subtle Toast */
+        .toast {
+            position: fixed;
+            top: 18px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-10px);
+            background-color: var(--bg-subtle);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            padding: 6px 14px;
+            border-radius: 9999px;
+            font-size: 12px;
+            font-weight: 500;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            z-index: 50;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(128, 128, 134, 0.28);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(128, 128, 134, 0.45);
+        }
+    </style>
+</head>
+<body>
+    <div id="toast" class="toast">Copied</div>
+
+    <div class="app-shell">
+        <!-- Top Bar directly above the rounded workspace box -->
+        <header class="top-bar">
+            <div class="meta-left">
+                <span class="file-label">main.py</span>
+                <div class="status-indicator">
+                    <span id="status-dot" class="status-dot busy"></span>
+                    <span id="status-text">Initializing</span>
+                </div>
+            </div>
+
+            <div class="actions-right">
+                <!-- 3-State Theme Switcher: Auto (System) -> Dark -> Light -->
+                <button id="theme-btn" class="icon-btn" type="button" title="Switch theme (Auto / Dark / Light)">
+                    <svg id="theme-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                        <line x1="8" y1="21" x2="16" y2="21"></line>
+                        <line x1="12" y1="17" x2="12" y2="21"></line>
+                    </svg>
+                    <span id="theme-label">Auto</span>
+                </button>
+
+                <!-- Run Button on top-right of the rounded workspace box -->
+                <button id="run-btn" class="run-btn" type="button" disabled>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                        <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                    </svg>
+                    <span id="run-label">Run</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Rounded Square/Rectangular Workspace Box -->
+        <main class="workspace-box">
+            <!-- Pane 1: Code Editor -->
+            <section id="pane-code" class="pane active" aria-label="Python Code Editor">
+                <textarea id="code-textarea"></textarea>
+            </section>
+
+            <!-- Pane 2: Preview / Execution Console -->
+            <section id="pane-preview" class="pane" aria-label="Execution Output Preview">
+                <div class="preview-header">
+                    <span id="exec-meta">Output</span>
+                    <div class="preview-actions">
+                        <button id="copy-code-btn" class="text-action" type="button">Copy Code</button>
+                        <button id="clear-btn" class="text-action" type="button">Clear</button>
+                    </div>
+                </div>
+
+                <div id="console-output" class="console-scroll">
+                    <div class="out-muted">Ready. Write any Python code and tap Run.</div>
+                </div>
+
+                <!-- Interactive Stdin Bar for Python input() -->
+                <div id="stdin-bar" class="stdin-bar">
+                    <form id="stdin-form" class="stdin-form">
+                        <span class="stdin-prompt-label">stdin</span>
+                        <input id="stdin-input" class="stdin-input" type="text" autocomplete="off" placeholder="Enter value...">
+                        <button class="stdin-submit" type="submit">Enter</button>
+                    </form>
+                </div>
+            </section>
+        </main>
+
+        <!-- Bottom Sliding Segmented Pill Toggle -->
+        <footer class="bottom-dock">
+            <div id="mode-switch" class="segmented-pill" data-active="code" role="tablist" aria-label="Editor View Switcher">
+                <div class="pill-thumb" aria-hidden="true"></div>
+                <button class="pill-tab" type="button" role="tab" data-tab="code" aria-selected="true">Code</button>
+                <button class="pill-tab" type="button" role="tab" data-tab="preview" aria-selected="false">Preview</button>
+            </div>
+        </footer>
+    </div>
+
+    <textarea id="clipboard-buffer" style="position:fixed;opacity:0;pointer-events:none;" aria-hidden="true"></textarea>
+
+    <script>
+        // =========================================================
+        // 1. SYSTEM-AWARE THEME CONTROLLER (AUTO / DARK / LIGHT)
+        // =========================================================
+        const themeBtn = document.getElementById('theme-btn');
+        const themeLabel = document.getElementById('theme-label');
+        const themeIcon = document.getElementById('theme-icon');
+        const systemDarkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+
+        // Modes: 'auto' (follows phone/OS theme), 'dark', 'light'
+        let themeMode = localStorage.getItem('py_theme_mode') || 'auto';
+
+        const THEME_ICONS = {
+            auto: '<rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line>',
+            dark: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>',
+            light: '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>'
+        };
+
+        function applyTheme() {
+            const effectiveTheme = themeMode === 'auto'
+                ? (systemDarkMedia.matches ? 'dark' : 'light')
+                : themeMode;
+
+            document.documentElement.setAttribute('data-theme', effectiveTheme);
+            themeLabel.textContent = themeMode.charAt(0).toUpperCase() + themeMode.slice(1);
+            themeIcon.innerHTML = THEME_ICONS[themeMode];
+            if (window.editor) {
+                window.editor.refresh();
+            }
+        }
+
+        themeBtn.addEventListener('click', () => {
+            const order = ['auto', 'dark', 'light'];
+            themeMode = order[(order.indexOf(themeMode) + 1) % order.length];
+            localStorage.setItem('py_theme_mode', themeMode);
+            applyTheme();
+        });
+
+        systemDarkMedia.addEventListener('change', () => {
+            if (themeMode === 'auto') applyTheme();
+        });
+
+        applyTheme();
+
+        // =========================================================
+        // 2. SEGMENTED PILL VIEW SWITCHER (CODE / PREVIEW)
+        // =========================================================
+        const modeSwitch = document.getElementById('mode-switch');
+        const paneCode = document.getElementById('pane-code');
+        const panePreview = document.getElementById('pane-preview');
+        const pillTabs = modeSwitch.querySelectorAll('.pill-tab');
+
+        function setActiveView(view) {
+            modeSwitch.setAttribute('data-active', view);
+            pillTabs.forEach(tab => {
+                const isSelected = tab.getAttribute('data-tab') === view;
+                tab.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+            });
+
+            if (view === 'code') {
+                paneCode.classList.add('active');
+                panePreview.classList.remove('active');
+                if (window.editor) {
+                    setTimeout(() => window.editor.refresh(), 20);
+                }
+            } else {
+                panePreview.classList.add('active');
+                paneCode.classList.remove('active');
+            }
+        }
+
+        pillTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                setActiveView(tab.getAttribute('data-tab'));
+            });
+        });
+
+        // Support horizontal swipe on the bottom pill switch
+        let touchStartX = 0;
+        modeSwitch.addEventListener('touchstart', (e) => {
+            touchStartX = e.touches[0].clientX;
+        }, { passive: true });
+
+        modeSwitch.addEventListener('touchend', (e) => {
+            const deltaX = e.changedTouches[0].clientX - touchStartX;
+            if (Math.abs(deltaX) > 18) {
+                setActiveView(deltaX > 0 ? 'preview' : 'code');
+            }
+        }, { passive: true });
+
+        // =========================================================
+        // 3. CODEMIRROR EDITOR INITIALIZATION
+        // =========================================================
+        const initialCode = `def fibonacci(n):
+    seq = [0, 1]
+    while len(seq) < n:
+        seq.append(seq[-1] + seq[-2])
+    return seq[:n]
+
+print("Fibonacci(10):", fibonacci(10))
+`;
+
+        window.editor = CodeMirror.fromTextArea(document.getElementById('code-textarea'), {
+            mode: { name: 'python', version: 3, singleLineStringErrors: false },
+            lineNumbers: true,
+            indentUnit: 4,
+            tabSize: 4,
+            indentWithTabs: false,
+            matchBrackets: true,
+            autoCloseBrackets: true,
+            lineWrapping: true,
+            extraKeys: {
+                'Tab': (cm) => {
+                    if (cm.somethingSelected()) {
+                        cm.indentSelection('add');
+                    } else {
+                        cm.replaceSelection('    ', 'end');
+                    }
+                },
+                'Ctrl-Enter': () => executePython(),
+                'Cmd-Enter': () => executePython()
+            }
+        });
+
+        window.editor.setValue(initialCode);
+
+        // =========================================================
+        // 4. CONSOLE OUTPUT, PLOT RENDERING & CLIPBOARD
+        // =========================================================
+        const consoleOutput = document.getElementById('console-output');
+        const execMeta = document.getElementById('exec-meta');
+        const statusDot = document.getElementById('status-dot');
+        const statusText = document.getElementById('status-text');
+        const runBtn = document.getElementById('run-btn');
+        const runLabel = document.getElementById('run-label');
+        const stdinBar = document.getElementById('stdin-bar');
+        const stdinForm = document.getElementById('stdin-form');
+        const stdinInput = document.getElementById('stdin-input');
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.add('show');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => toast.classList.remove('show'), 1800);
+        }
+
+        function setStatus(state, text) {
+            statusDot.className = 'status-dot ' + state;
+            statusText.textContent = text;
+        }
+
+        function appendOutput(text, className = 'out-line') {
+            const div = document.createElement('div');
+            div.className = className;
+            div.textContent = text;
+            consoleOutput.appendChild(div);
+            consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        }
+
+        window.renderPlotBase64 = function(b64Data) {
+            const img = document.createElement('img');
+            img.src = 'data:image/png;base64,' + b64Data;
+            img.className = 'plot-figure';
+            img.alt = 'Generated figure';
+            consoleOutput.appendChild(img);
+            consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        };
+
+        document.getElementById('clear-btn').addEventListener('click', () => {
+            consoleOutput.innerHTML = '';
+            execMeta.textContent = 'Output';
+        });
+
+        document.getElementById('copy-code-btn').addEventListener('click', () => {
+            const buffer = document.getElementById('clipboard-buffer');
+            buffer.value = window.editor.getValue();
+            buffer.select();
+            try {
+                document.execCommand('copy');
+                showToast('Code copied');
+            } catch (_) {
+                showToast('Copy failed');
+            }
+        });
+
+        // =========================================================
+        // 5. HIGH-END UNIVERSAL PYTHON ENGINE (PYODIDE + AUTO-IMPORTS)
+        // =========================================================
+        let pyodide = null;
+        let isExecuting = false;
+        let micropipLoaded = false;
+
+        // Async browser bridge for Python input()
+        window.pythonPromptAsync = function(promptText) {
+            return new Promise((resolve) => {
+                if (promptText) {
+                    appendOutput(promptText, 'out-line');
+                }
+                setStatus('busy', 'Waiting for input');
+                stdinBar.classList.add('visible');
+                stdinInput.value = '';
+                stdinInput.focus();
+
+                const onSubmit = (e) => {
+                    e.preventDefault();
+                    const val = stdinInput.value;
+                    stdinForm.removeEventListener('submit', onSubmit);
+                    stdinBar.classList.remove('visible');
+                    appendOutput('> ' + val, 'out-input-echo');
+                    setStatus('busy', 'Running');
+                    resolve(val);
+                };
+
+                stdinForm.addEventListener('submit', onSubmit);
+            });
+        };
+
+        async function bootstrapRuntime() {
+            try {
+                setStatus('busy', 'Loading runtime');
+                pyodide = await loadPyodide({
+                    stdout: (line) => appendOutput(line, 'out-line'),
+                    stderr: (line) => appendOutput(line, 'out-err')
+                });
+
+                // Load micropip & core scientific stack silently in background
+                await pyodide.loadPackage(['micropip']);
+                micropipLoaded = true;
+
+                // Configure universal Python hooks:
+                // 1) Non-blocking input() via AST transformation
+                // 2) Automatic Matplotlib Agg capture so plt.show() renders inline in Preview
+                await pyodide.runPythonAsync(`
+import builtins
+import ast
+import io
+import base64
+import sys
+import js
+
+async def _browser_input(prompt=""):
+    res = await js.pythonPromptAsync(str(prompt))
+    return str(res)
+
+builtins.input = _browser_input
+
+class _AsyncInputTransformer(ast.NodeTransformer):
+    def visit_Call(self, node):
+        self.generic_visit(node)
+        if isinstance(node.func, ast.Name) and node.func.id == 'input':
+            return ast.Await(value=node)
+        return node
+
+def _prepare_user_code(src):
+    tree = ast.parse(src, filename="main.py", mode="exec")
+    tree = _AsyncInputTransformer().visit(tree)
+    ast.fix_missing_locations(tree)
+    return compile(tree, filename="main.py", mode="exec", flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
+
+def _setup_matplotlib_hook():
+    if 'matplotlib' in sys.modules:
+        import matplotlib
+        matplotlib.use('Agg')
+        import matplotlib.pyplot as plt
+        def _custom_show(*args, **kwargs):
+            for num in plt.get_fignums():
+                fig = plt.figure(num)
+                buf = io.BytesIO()
+                fig.savefig(buf, format='png', dpi=140, bbox_inches='tight')
+                buf.seek(0)
+                b64 = base64.b64encode(buf.read()).decode('utf-8')
+                js.renderPlotBase64(b64)
+            plt.close('all')
+        plt.show = _custom_show
+                `);
+
+                setStatus('ready', 'Ready');
+                runBtn.disabled = false;
+
+                // Pre-warm common libraries in background without blocking user
+                pyodide.loadPackage(['numpy', 'pandas', 'matplotlib', 'scipy', 'sympy']).catch(() => {});
+            } catch (err) {
+                setStatus('error', 'Runtime error');
+                appendOutput('Failed to initialize Python runtime: ' + err.message, 'out-err');
+            }
+        }
+
+        // Automatically resolve built-in Pyodide packages AND third-party PyPI packages from imports
+        async function autoResolveDependencies(code) {
+            // 1. Load built-in Pyodide packages referenced in imports (numpy, pandas, scipy, etc.)
+            await pyodide.loadPackagesFromImports(code);
+
+            // 2. Detect any remaining uninstalled top-level modules and install via micropip
+            if (!micropipLoaded) return;
+            pyodide.globals.set('__scan_src__', code);
+            const missingJson = await pyodide.runPythonAsync(`
+import ast, importlib.util, json, sys
+
+def _find_missing_imports(src):
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return []
+    candidates = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                candidates.add(alias.name.split('.')[0])
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            candidates.add(node.module.split('.')[0])
+    missing = []
+    stdlib = getattr(sys, 'stdlib_module_names', set())
+    for mod in candidates:
+        if mod in stdlib or mod in sys.builtin_module_names:
+            continue
+        if importlib.util.find_spec(mod) is None:
+            missing.append(mod)
+    return missing
+
+json.dumps(_find_missing_imports(__scan_src__))
+            `);
+
+            const missingPkgs = JSON.parse(missingJson);
+            if (missingPkgs.length > 0) {
+                setStatus('busy', 'Installing ' + missingPkgs.join(', '));
+                const pkgMap = {
+                    'cv2': 'opencv-python',
+                    'PIL': 'Pillow',
+                    'sklearn': 'scikit-learn',
+                    'bs4': 'beautifulsoup4',
+                    'yaml': 'PyYAML',
+                    'dateutil': 'python-dateutil'
+                };
+                const resolvedList = missingPkgs.map(p => pkgMap[p] || p);
+                pyodide.globals.set('__to_install__', pyodide.toPy(resolvedList));
+                await pyodide.runPythonAsync(`
+import micropip
+for pkg in __to_install__:
+    try:
+        await micropip.install(pkg)
+    except Exception:
+        pass
+                `);
+            }
+        }
+
+        async function executePython() {
+            if (!pyodide || isExecuting) return;
+
+            const code = window.editor.getValue();
+            setActiveView('preview');
+            consoleOutput.innerHTML = '';
+            stdinBar.classList.remove('visible');
+
+            if (!code.trim()) {
+                appendOutput('Nothing to run.', 'out-muted');
+                return;
+            }
+
+            isExecuting = true;
+            runBtn.disabled = true;
+            runLabel.textContent = 'Running';
+            execMeta.textContent = 'Running...';
+            setStatus('busy', 'Running');
+
+            const t0 = performance.now();
+
+            try {
+                await autoResolveDependencies(code);
+                setStatus('busy', 'Executing');
+
+                pyodide.globals.set('__user_code__', code);
+                await pyodide.runPythonAsync(`
+_setup_matplotlib_hook()
+_compiled = _prepare_user_code(__user_code__)
+_res = eval(_compiled, globals())
+if _res is not None:
+    await _res
+                `);
+
+                // Flush any unshown matplotlib figures automatically
+                await pyodide.runPythonAsync(`
+import sys
+if 'matplotlib.pyplot' in sys.modules:
+    import matplotlib.pyplot as plt
+    if plt.get_fignums():
+        plt.show()
+                `);
+
+                const elapsedMs = Math.round(performance.now() - t0);
+                if (consoleOutput.children.length === 0) {
+                    appendOutput('Program finished with no output.', 'out-muted');
+                }
+                execMeta.textContent = `Completed in ${elapsedMs} ms`;
+                setStatus('ready', 'Ready');
+            } catch (err) {
+                const elapsedMs = Math.round(performance.now() - t0);
+                let msg = err.message || String(err);
+                const lines = msg.split('\n');
+                const frameIdx = lines.findIndex(l => l.includes('File "main.py"'));
+                if (frameIdx !== -1) {
+                    msg = 'Traceback (most recent call last):\n' + lines.slice(frameIdx).join('\n');
+                }
+                appendOutput(msg, 'out-err');
+                execMeta.textContent = `Error (${elapsedMs} ms)`;
+                setStatus('ready', 'Ready');
+            } finally {
+                isExecuting = false;
+                runBtn.disabled = false;
+                runLabel.textContent = 'Run';
+                stdinBar.classList.remove('visible');
+            }
+        }
+
+        runBtn.addEventListener('click', executePython);
+        window.addEventListener('load', bootstrapRuntime);
+    </script>
+</body>
+</html>
